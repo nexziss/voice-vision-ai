@@ -10,18 +10,29 @@ import numpy as np
 from .subtitles import Segment
 
 DEFAULT_MODEL_SIZE = "base"
+DEFAULT_DEVICE = "cpu"
 
 
 class LiveTranscriber:
     """Thin wrapper around faster-whisper for file and streaming transcription."""
 
-    def __init__(self, model_size: str = DEFAULT_MODEL_SIZE, language: str | None = None) -> None:
+    def __init__(
+        self,
+        model_size: str = DEFAULT_MODEL_SIZE,
+        language: str | None = None,
+        device: str = DEFAULT_DEVICE,
+    ) -> None:
         # Imported lazily so importing this module doesn't require the model
         # weights / ctranslate2 backend unless transcription is actually used.
         from faster_whisper import WhisperModel
 
         self.language = language
-        self._model = WhisperModel(model_size, compute_type="int8")
+        # device defaults to "cpu" rather than ctranslate2's "auto": on a
+        # machine with an NVIDIA GPU but no CUDA/cuBLAS runtime installed,
+        # "auto" picks "cuda" and fails with
+        # "Library cublas64_12.dll is not found or cannot be loaded".
+        # Pass device="cuda" explicitly if you have a working CUDA setup.
+        self._model = WhisperModel(model_size, device=device, compute_type="int8")
 
     def transcribe_file(self, audio_path: str | Path) -> list[Segment]:
         """Transcribe a full audio file and return its segments."""

@@ -17,10 +17,10 @@ sys.path.insert(0, str(Path(__file__).parent / "src"))
 from live_subtitles.subtitles import build_srt  # noqa: E402
 
 
-def transcribe_file(path: str, out: str | None, language: str | None) -> None:
+def transcribe_file(path: str, out: str | None, language: str | None, device: str) -> None:
     from live_subtitles.transcriber import LiveTranscriber
 
-    transcriber = LiveTranscriber(language=language)
+    transcriber = LiveTranscriber(language=language, device=device)
     segments = transcriber.transcribe_file(path)
     srt_text = build_srt(segments)
 
@@ -31,12 +31,12 @@ def transcribe_file(path: str, out: str | None, language: str | None) -> None:
         print(srt_text)
 
 
-def transcribe_mic(language: str | None) -> None:
+def transcribe_mic(language: str | None, device: str) -> None:
     from live_subtitles.audio_stream import MicrophoneStream
     from live_subtitles.subtitles import format_timestamp
     from live_subtitles.transcriber import LiveTranscriber
 
-    transcriber = LiveTranscriber(language=language)
+    transcriber = LiveTranscriber(language=language, device=device)
     print("Listening... press Ctrl+C to stop.")
     try:
         with MicrophoneStream() as stream:
@@ -53,12 +53,18 @@ def main() -> None:
     parser.add_argument("--out", help="Where to write the .srt output (file mode only).")
     parser.add_argument("--mic", action="store_true", help="Transcribe live from the microphone.")
     parser.add_argument("--language", default=None, help="Force a language code, e.g. 'en'.")
+    parser.add_argument(
+        "--device",
+        default="cpu",
+        choices=["cpu", "cuda"],
+        help="Inference device. Use 'cuda' only if you have a working CUDA/cuBLAS install.",
+    )
     args = parser.parse_args()
 
     if args.mic:
-        transcribe_mic(args.language)
+        transcribe_mic(args.language, args.device)
     elif args.file:
-        transcribe_file(args.file, args.out, args.language)
+        transcribe_file(args.file, args.out, args.language, args.device)
     else:
         parser.error("Specify either --mic or --file.")
 
