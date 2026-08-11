@@ -8,8 +8,10 @@ audio file, and can export standard `.srt` subtitle files.
 ## Features
 
 - 🎙️ **Low-latency live captioning** — transcribe your microphone with
-  sub-second reaction to speech: a dimmed "live" guess updates every ~1s
-  while you talk, then commits to a final line as soon as you pause.
+  sub-second reaction to speech: a dimmed "live" guess updates every ~0.5s
+  while you talk, then commits to a final line as soon as you pause. New
+  words animate in with a typewriter-style reveal so captions feel
+  continuous rather than jumping between chunks.
 - 📄 **File transcription** — transcribe an existing audio file and export it
   as an `.srt` subtitle file.
 - 🧩 **Small, dependency-light core** — the SRT formatting logic
@@ -59,11 +61,13 @@ src/live_subtitles/
 ├── subtitles.py      # timestamp + SRT formatting (pure functions, unit tested)
 ├── audio_stream.py    # microphone capture via sounddevice
 ├── streaming.py       # low-latency partial/final caption state machine (unit tested)
+├── reveal.py            # typewriter-reveal animation helper (pure, unit tested)
 ├── overlay.py          # always-on-top tkinter window for live captions
 └── transcriber.py     # faster-whisper wrapper (file + array transcription)
 tests/
 ├── test_subtitles.py  # unit tests for the SRT formatting logic
-└── test_streaming.py  # unit tests for the streaming caption state machine
+├── test_streaming.py  # unit tests for the streaming caption state machine
+└── test_reveal.py     # unit tests for the reveal animation helper
 main.py                 # CLI entrypoint
 ```
 

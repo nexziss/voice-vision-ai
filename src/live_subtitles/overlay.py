@@ -11,6 +11,8 @@ from __future__ import annotations
 import queue
 import tkinter as tk
 
+from .reveal import reveal_steps
+
 
 class SubtitleOverlay:
     """A small always-on-top window displaying the latest subtitle text."""
@@ -19,6 +21,14 @@ class SubtitleOverlay:
         self._queue: queue.Queue[tuple[str, bool]] = queue.Queue()
         self._poll_ms = poll_ms
         self._closed = False
+        # Typewriter-reveal state: `_displayed_text` is what's fully shown on
+        # screen right now; `_pending_steps` are the remaining intermediate
+        # strings still to animate towards; `_anim_job` is the pending
+        # `after()` callback for that animation, if any (cancelled/replaced
+        # whenever a newer update arrives).
+        self._displayed_text = ""
+        self._pending_steps: list[str] = []
+        self._anim_job: str | None = None
 
         self.root = tk.Tk()
         self.root.title("Live Subtitles")
@@ -60,15 +70,40 @@ class SubtitleOverlay:
             pass
 
         if latest is not None:
-            text, is_final = latest
-            self.label.config(
-                text=text,
-                fg="white" if is_final else "#999999",
-                font=("Segoe UI", 22, "bold" if is_final else "normal"),
-            )
+            self._start_reveal(*latest)
 
         if not self._closed:
             self.root.after(self._poll_ms, self._poll_queue)
+
+    def _start_reveal(self, text: str, is_final: bool) -> None:
+        """Begin (or redirect) a typewriter-style reveal towards `text`.
+
+        If `text` extends what's currently on screen (the common case while
+        a phrase is still being spoken), only the new suffix is animated in,
+        so letters keep flowing forward instead of the whole line jumping.
+        Otherwise (a new utterance started, or the guess got shorter after a
+        correction) the label is cleared and `text` is revealed from scratch.
+        """
+        if self._anim_job is not None:
+            self.root.after_cancel(self._anim_job)
+            self._anim_job = None
+
+        self.label.config(
+            fg="white" if is_final else "#999999",
+            font=("Segoe UI", 22, "bold" if is_final else "normal"),
+        )
+
+        self._pending_steps = reveal_steps(self._displayed_text, text)
+        self._advance_reveal()
+
+    def _advance_reveal(self) -> None:
+        if not self._pending_steps:
+            self._anim_job = None
+            return
+
+        self._displayed_text = self._pending_steps.pop(0)
+        self.label.config(text=self._displayed_text)
+        self._anim_job = self.root.after(15, self._advance_reveal)
 
     def run(self) -> None:
         """Blocks until the window is closed. Must be called from the main thread."""

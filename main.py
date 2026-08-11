@@ -43,22 +43,29 @@ def transcribe_mic(language: str | None, device: str, use_window: bool) -> None:
 
 
 def _transcribe_mic_to_terminal(transcriber) -> None:  # noqa: ANN001
+    import time
+
     from live_subtitles.audio_stream import BLOCK_DURATION_SEC, MicrophoneStream
+    from live_subtitles.reveal import reveal_steps
     from live_subtitles.streaming import stream_captions
 
     print("Listening... press Ctrl+C to stop.")
+    shown = ""
+    padding = " " * 20  # clears leftover characters from a longer previous line
     try:
         with MicrophoneStream() as stream:
             for result in stream_captions(stream.chunks(), transcriber, BLOCK_DURATION_SEC):
-                # Partial lines are overwritten in place (\r, no newline) so
-                # the caption appears to update live; a final line commits it
-                # with a trailing newline and clears any leftover characters
-                # from a longer partial guess.
-                padding = " " * 20
+                # Animate new characters in one small step at a time instead
+                # of jumping straight to the full text, so words appear to
+                # flow continuously as they're recognized.
+                for step in reveal_steps(shown, result.text):
+                    print(f"\r{step}{padding}", end="", flush=True)
+                    time.sleep(0.015)
+                shown = result.text
+
                 if result.is_final:
-                    print(f"\r{result.text}{padding}")
-                else:
-                    print(f"\r{result.text}{padding}", end="", flush=True)
+                    print()  # commit the line, start the next one fresh
+                    shown = ""
     except KeyboardInterrupt:
         print("\nStopped.")
 

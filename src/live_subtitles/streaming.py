@@ -26,8 +26,10 @@ SILENCE_RMS_THRESHOLD = 0.01
 # How much continuous silence ends the current utterance (finalizes it).
 SILENCE_HANG_SEC = 0.7
 
-# How often to refresh the "partial" (still-speaking) caption.
-PARTIAL_UPDATE_SEC = 1.0
+# How often to refresh the "partial" (still-speaking) caption. Kept below
+# SILENCE_HANG_SEC so a partial always appears before the eventual final
+# line, and low enough that captions feel continuous rather than chunky.
+PARTIAL_UPDATE_SEC = 0.5
 
 # Safety cap so one long run-on sentence still updates periodically.
 MAX_UTTERANCE_SEC = 12.0

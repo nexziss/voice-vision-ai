@@ -44,27 +44,27 @@ def test_no_speech_yields_nothing():
     assert transcriber.call_count == 0
 
 
-def test_speech_then_pause_yields_one_final_result():
-    transcriber = FakeTranscriber(["hello world"])
-    # A single short speech block followed by enough silence (0.7s, i.e. 3
-    # blocks at 0.3s) to trigger finalization before any partial update is
-    # due (PARTIAL_UPDATE_SEC is 1.0s) -- finalize takes priority when both
-    # thresholds are crossed on the same block.
+def test_short_speech_then_pause_yields_partial_then_final():
+    # PARTIAL_UPDATE_SEC (0.5s) is shorter than SILENCE_HANG_SEC (0.7s), so
+    # even a short utterance gets one partial update before it finalizes.
+    transcriber = FakeTranscriber(["hello", "hello world"])
     chunks = [speech_chunk()] + [silence_chunk() for _ in range(3)]
     results = list(stream_captions(iter(chunks), transcriber, BLOCK_DURATION_SEC))
-    assert results == [StreamingResult(text="hello world", is_final=True)]
+    assert results == [
+        StreamingResult(text="hello", is_final=False),
+        StreamingResult(text="hello world", is_final=True),
+    ]
 
 
-def test_long_speech_yields_partial_before_final():
-    # PARTIAL_UPDATE_SEC is 1.0s; at 0.3s/block that's ~4 blocks of speech
-    # before a partial fires, well before any silence.
-    transcriber = FakeTranscriber(["hello", "hello world"])
-    chunks = [speech_chunk() for _ in range(5)] + [silence_chunk() for _ in range(3)]
+def test_long_speech_yields_multiple_partials_then_one_final():
+    texts = [f"chunk {i}" for i in range(1, 10)]
+    transcriber = FakeTranscriber(texts)
+    chunks = [speech_chunk() for _ in range(8)] + [silence_chunk() for _ in range(3)]
     results = list(stream_captions(iter(chunks), transcriber, BLOCK_DURATION_SEC))
 
-    assert len(results) == 2
-    assert results[0] == StreamingResult(text="hello", is_final=False)
-    assert results[1] == StreamingResult(text="hello world", is_final=True)
+    assert len(results) >= 3
+    assert all(not r.is_final for r in results[:-1])
+    assert results[-1].is_final is True
 
 
 def test_empty_transcription_result_is_not_yielded():
