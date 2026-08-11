@@ -31,12 +31,17 @@ def transcribe_file(path: str, out: str | None, language: str | None, device: st
         print(srt_text)
 
 
-def transcribe_mic(language: str | None, device: str) -> None:
+def transcribe_mic(language: str | None, device: str, use_window: bool) -> None:
     from live_subtitles.audio_stream import MicrophoneStream
     from live_subtitles.subtitles import format_timestamp
     from live_subtitles.transcriber import LiveTranscriber
 
     transcriber = LiveTranscriber(language=language, device=device)
+
+    if use_window:
+        _transcribe_mic_to_window(transcriber)
+        return
+
     print("Listening... press Ctrl+C to stop.")
     try:
         with MicrophoneStream() as stream:
@@ -45,6 +50,33 @@ def transcribe_mic(language: str | None, device: str) -> None:
                 print(f"[{start}] {segment.text.strip()}")
     except KeyboardInterrupt:
         print("\nStopped.")
+
+
+def _transcribe_mic_to_window(transcriber) -> None:  # noqa: ANN001
+    """Runs transcription on a background thread and shows results in an
+    always-on-top overlay window. The Tk main loop must own the main thread,
+    so capture + transcription happen off-thread and feed the window via a
+    thread-safe queue (see live_subtitles.overlay).
+    """
+    import threading
+
+    from live_subtitles.audio_stream import MicrophoneStream
+    from live_subtitles.overlay import SubtitleOverlay
+
+    overlay = SubtitleOverlay()
+
+    def worker() -> None:
+        try:
+            with MicrophoneStream() as stream:
+                for segment in transcriber.transcribe_stream(stream.chunks()):
+                    text = segment.text.strip()
+                    if text:
+                        overlay.push_text(text)
+        except Exception as exc:  # noqa: BLE001 - surface any error in the window itself
+            overlay.push_text(f"[error] {exc}")
+
+    threading.Thread(target=worker, daemon=True).start()
+    overlay.run()
 
 
 def main() -> None:
@@ -59,10 +91,15 @@ def main() -> None:
         choices=["cpu", "cuda"],
         help="Inference device. Use 'cuda' only if you have a working CUDA/cuBLAS install.",
     )
+    parser.add_argument(
+        "--window",
+        action="store_true",
+        help="Show live subtitles in an always-on-top window instead of the terminal (--mic only).",
+    )
     args = parser.parse_args()
 
     if args.mic:
-        transcribe_mic(args.language, args.device)
+        transcribe_mic(args.language, args.device, args.window)
     elif args.file:
         transcribe_file(args.file, args.out, args.language, args.device)
     else:

@@ -39,6 +39,12 @@ Live captions from your microphone (prints to the terminal, Ctrl+C to stop):
 python main.py --mic
 ```
 
+Live captions in an always-on-top overlay window instead of the terminal:
+
+```bash
+python main.py --mic --window
+```
+
 Force a specific language (skips language auto-detection):
 
 ```bash
