@@ -1,0 +1,20 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+env/
+.pytest_cache/
+*.egg-info/
+
+# generated output
+*.srt
+!tests/**/*.srt
+
+# model weights cache (faster-whisper downloads to here on some platforms)
+.cache/
+
+# editor/OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
