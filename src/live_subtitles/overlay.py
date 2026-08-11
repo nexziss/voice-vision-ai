@@ -16,7 +16,7 @@ class SubtitleOverlay:
     """A small always-on-top window displaying the latest subtitle text."""
 
     def __init__(self, width: int = 900, height: int = 140, poll_ms: int = 100) -> None:
-        self._queue: queue.Queue[str] = queue.Queue()
+        self._queue: queue.Queue[tuple[str, bool]] = queue.Queue()
         self._poll_ms = poll_ms
         self._closed = False
 
@@ -43,9 +43,13 @@ class SubtitleOverlay:
         self._closed = True
         self.root.destroy()
 
-    def push_text(self, text: str) -> None:
-        """Queue new subtitle text. Safe to call from any thread."""
-        self._queue.put(text)
+    def push_text(self, text: str, is_final: bool = True) -> None:
+        """Queue new subtitle text. Safe to call from any thread.
+
+        `is_final=False` marks a live, still-being-refined guess (shown
+        dimmed); `is_final=True` marks a settled line (shown bold white).
+        """
+        self._queue.put((text, is_final))
 
     def _poll_queue(self) -> None:
         latest = None
@@ -56,7 +60,12 @@ class SubtitleOverlay:
             pass
 
         if latest is not None:
-            self.label.config(text=latest)
+            text, is_final = latest
+            self.label.config(
+                text=text,
+                fg="white" if is_final else "#999999",
+                font=("Segoe UI", 22, "bold" if is_final else "normal"),
+            )
 
         if not self._closed:
             self.root.after(self._poll_ms, self._poll_queue)

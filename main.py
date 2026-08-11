@@ -32,22 +32,33 @@ def transcribe_file(path: str, out: str | None, language: str | None, device: st
 
 
 def transcribe_mic(language: str | None, device: str, use_window: bool) -> None:
-    from live_subtitles.audio_stream import MicrophoneStream
-    from live_subtitles.subtitles import format_timestamp
     from live_subtitles.transcriber import LiveTranscriber
 
     transcriber = LiveTranscriber(language=language, device=device)
 
     if use_window:
         _transcribe_mic_to_window(transcriber)
-        return
+    else:
+        _transcribe_mic_to_terminal(transcriber)
+
+
+def _transcribe_mic_to_terminal(transcriber) -> None:  # noqa: ANN001
+    from live_subtitles.audio_stream import BLOCK_DURATION_SEC, MicrophoneStream
+    from live_subtitles.streaming import stream_captions
 
     print("Listening... press Ctrl+C to stop.")
     try:
         with MicrophoneStream() as stream:
-            for segment in transcriber.transcribe_stream(stream.chunks()):
-                start = format_timestamp(segment.start)
-                print(f"[{start}] {segment.text.strip()}")
+            for result in stream_captions(stream.chunks(), transcriber, BLOCK_DURATION_SEC):
+                # Partial lines are overwritten in place (\r, no newline) so
+                # the caption appears to update live; a final line commits it
+                # with a trailing newline and clears any leftover characters
+                # from a longer partial guess.
+                padding = " " * 20
+                if result.is_final:
+                    print(f"\r{result.text}{padding}")
+                else:
+                    print(f"\r{result.text}{padding}", end="", flush=True)
     except KeyboardInterrupt:
         print("\nStopped.")
 
@@ -60,20 +71,19 @@ def _transcribe_mic_to_window(transcriber) -> None:  # noqa: ANN001
     """
     import threading
 
-    from live_subtitles.audio_stream import MicrophoneStream
+    from live_subtitles.audio_stream import BLOCK_DURATION_SEC, MicrophoneStream
     from live_subtitles.overlay import SubtitleOverlay
+    from live_subtitles.streaming import stream_captions
 
     overlay = SubtitleOverlay()
 
     def worker() -> None:
         try:
             with MicrophoneStream() as stream:
-                for segment in transcriber.transcribe_stream(stream.chunks()):
-                    text = segment.text.strip()
-                    if text:
-                        overlay.push_text(text)
+                for result in stream_captions(stream.chunks(), transcriber, BLOCK_DURATION_SEC):
+                    overlay.push_text(result.text, is_final=result.is_final)
         except Exception as exc:  # noqa: BLE001 - surface any error in the window itself
-            overlay.push_text(f"[error] {exc}")
+            overlay.push_text(f"[error] {exc}", is_final=True)
 
     threading.Thread(target=worker, daemon=True).start()
     overlay.run()
