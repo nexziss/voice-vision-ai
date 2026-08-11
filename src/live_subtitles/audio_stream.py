@@ -10,7 +10,11 @@ import sounddevice as sd
 
 SAMPLE_RATE = 16_000  # Hz, matches what Whisper models expect
 CHANNELS = 1
-BLOCK_DURATION_SEC = 0.5
+# Kept small so live_subtitles.streaming can react to speech starting and
+# stopping quickly. These blocks are NOT transcribed individually — they're
+# buffered and re-transcribed as a group by streaming.stream_captions, which
+# is what actually needs several seconds of audio to work well.
+BLOCK_DURATION_SEC = 0.3
 
 
 class MicrophoneStream:
