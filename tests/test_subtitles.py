@@ -50,3 +50,7 @@ def test_build_srt_strips_whitespace_from_text():
     srt = build_srt(segments)
     assert "padded text" in srt
     assert "  padded text  " not in srt
+
+
+def test_build_srt_empty_segments_returns_empty_string():
+    assert build_srt([]) == ""
